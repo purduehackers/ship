@@ -72,13 +72,6 @@
 	let masonryContainer = $state<HTMLDivElement>();
 	let masonryReady = $state(false);
 	let savedScrollY: number | null = null;
-	let allImagesLoaded = false;
-
-	function checkAllImagesLoaded() {
-		if (!masonryContainer) return false;
-		const imgs = masonryContainer.querySelectorAll('img');
-		return Array.from(imgs).every((img) => img.complete);
-	}
 
 	function layoutMasonry() {
 		if (!masonryContainer) return;
@@ -94,33 +87,35 @@
 		for (const item of items) {
 			item.style.position = 'absolute';
 			item.style.width = `${colWidth}px`;
+		}
 
+		// Batch layout reads, then write positions once. Reading offsetHeight
+		// between individual style changes forced a reflow for every ship.
+		const heights = items.map((item) => item.offsetHeight);
+		for (const [i, item] of items.entries()) {
 			const shortest = colHeights.indexOf(Math.min(...colHeights));
 			item.style.left = `${shortest * colWidth}px`;
 			item.style.top = `${colHeights[shortest]}px`;
-			colHeights[shortest] += item.offsetHeight;
+			colHeights[shortest] += heights[i];
 		}
 
 		masonryContainer.style.height = `${Math.max(...colHeights)}px`;
 		if (!masonryReady) masonryReady = true;
 
-		// Keep restoring scroll until all images are loaded
-		if (savedScrollY !== null && !allImagesLoaded) {
-			const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-			if (savedScrollY <= maxScroll) {
-				window.scrollTo(0, savedScrollY);
-			}
-			if (checkAllImagesLoaded()) {
-				allImagesLoaded = true;
-				savedScrollY = null;
-			}
+		// Lazy images below the fold might never load. Restore scroll once.
+		if (
+			savedScrollY !== null &&
+			savedScrollY <= document.documentElement.scrollHeight - window.innerHeight
+		) {
+			window.scrollTo(0, savedScrollY);
+			savedScrollY = null;
 		}
 	}
 
 	$effect(() => {
 		// Read saved scroll on mount
 		const saved = sessionStorage.getItem('ships-scroll');
-		if (saved) savedScrollY = parseInt(saved);
+		if (saved && !location.hash) savedScrollY = parseInt(saved);
 
 		// Save scroll position on unload
 		const onBeforeUnload = () => {
@@ -135,15 +130,27 @@
 
 		layoutMasonry();
 
-		const ro = new ResizeObserver(() => layoutMasonry());
-		ro.observe(masonryContainer);
-
-		const handleLoad = () => layoutMasonry();
-		masonryContainer.addEventListener('load', handleLoad, true);
+		const container = masonryContainer;
+		// Grid positions can change during hydration. Resolve the original
+		// fragment against the enhanced layout instead of an old scroll offset.
+		const target = location.hash && document.getElementById(location.hash.slice(1));
+		if (target && container.contains(target)) target.scrollIntoView();
+		let frame = 0;
+		const schedule = () => {
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				layoutMasonry();
+			});
+		};
+		const ro = new ResizeObserver(schedule);
+		ro.observe(container);
+		container.addEventListener('load', schedule, true);
 
 		return () => {
+			cancelAnimationFrame(frame);
 			ro.disconnect();
-			masonryContainer?.removeEventListener('load', handleLoad, true);
+			container.removeEventListener('load', schedule, true);
 		};
 	});
 </script>
@@ -163,16 +170,20 @@
 					Purdue Hackers Ships
 				</h1>
 				<p class="mt-1 max-w-2xl font-body text-sm text-muted">
-					Projects and progress shared by Purdue Hackers members across software, hardware, and
-					design. PH backs highly talented, curious people working on ambitious ideas.
+					See what Purdue students are building, from the first prototype to a finished project.
+					These are updates shared by members of Purdue Hackers.
 				</p>
 				<nav
 					aria-label="Explore Purdue Hackers"
 					class="mt-4 flex flex-wrap gap-x-5 gap-y-2 font-body text-sm text-text"
 				>
+					<a class="underline" href="https://events.purduehackers.com/hack-night"
+						>Meet builders at Hack Night</a
+					>
+					<a class="underline" href="https://makerspace.purduehackers.com/">The Makerspace</a>
 					<a class="underline" href="https://grants.purduehackers.com/">Project funding</a>
-					<a class="underline" href="https://spill.purduehackers.com/">spill exhibition</a>
-					<a class="underline" href="https://bento.purduehackers.com/">BENTO talks</a>
+					<a class="underline" href="https://spill.purduehackers.com/">spill ≋ exhibition</a>
+					<a class="underline" href="https://bento.purduehackers.com/">BENTO 🍱 talks</a>
 				</nav>
 			</div>
 			<div class="relative shrink-0" bind:this={shipRef}>
@@ -192,11 +203,18 @@
 		</div>
 	{:else}
 		<div class="masonry" bind:this={masonryContainer} class:masonry-ready={masonryReady}>
-			{#each data.ships as ship (ship.id)}
+			{#each data.ships as ship, index (ship.id)}
 				<article id={`ship-${ship.id}`} class="scroll-mt-10 border-4 border-border p-4 font-body">
 					<div class="flex flex-wrap items-center gap-2">
 						{#if ship.avatarUrl}
-							<img src={ship.avatarUrl} alt={ship.username} class="h-6 w-6 rounded-full" />
+							<img
+								src={ship.avatarUrl}
+								alt=""
+								loading="lazy"
+								width="24"
+								height="24"
+								class="h-6 w-6 rounded-full"
+							/>
 						{:else}
 							<div class="h-6 w-6 rounded-full bg-border"></div>
 						{/if}
@@ -230,6 +248,8 @@
 									<img
 										src={attachment.url}
 										alt={attachment.filename}
+										loading={index < 4 ? 'eager' : 'lazy'}
+										decoding="async"
 										width={attachment.width}
 										height={attachment.height}
 										class="max-w-full rounded"
@@ -241,7 +261,7 @@
 									<video
 										src={attachment.url}
 										controls
-										preload="metadata"
+										preload={index < 4 ? 'metadata' : 'none'}
 										width={attachment.width}
 										height={attachment.height}
 										class="max-w-full rounded"

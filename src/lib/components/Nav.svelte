@@ -22,7 +22,7 @@
 	<div class="mx-auto flex w-full items-center justify-between px-2 md:px-3">
 		<!-- Left: Glider icon -->
 		<a
-			href="https://purduehackers.com"
+			href="https://www.purduehackers.com/"
 			target="_blank"
 			rel="noopener noreferrer"
 			aria-label="Purdue Hackers"
@@ -52,7 +52,7 @@
 		<!-- Center: Buttons -->
 		<div class="flex justify-center gap-2">
 			<a
-				href="https://purduehackers.com"
+				href="https://www.purduehackers.com/"
 				target="_blank"
 				rel="noopener noreferrer"
 				class={`cursor-pointer rounded-none px-2 font-pixel text-sm font-normal uppercase transition-transform active:scale-[0.97] ${scrolled ? 'border border-white bg-transparent text-white' : 'border border-white/85 bg-transparent text-white/85'}`}
