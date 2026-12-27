@@ -17,12 +17,22 @@ export const config = {
 export async function load() {
 	const ships = await db.select().from(ship).orderBy(desc(ship.shippedAt));
 
+	// Query order puts the most recent public display name first. Resolve
+	// mentions from this feed before making a separate Discord request.
+	const knownUsers = new Map<string, string>();
+	for (const { userId, username } of ships) {
+		if (!knownUsers.has(userId)) knownUsers.set(userId, username);
+	}
+
 	const mapped = await Promise.all(
 		ships.map(async (s) => {
 			const stored = parseAttachments(s.attachments);
-			const contentHtml = s.content?.trim() ? await renderContent(s.content) : null;
+			const contentHtml = s.content?.trim() ? await renderContent(s.content, knownUsers) : null;
 			return {
-				...s,
+				id: s.id,
+				username: s.username,
+				avatarUrl: s.avatarUrl,
+				shippedAt: s.shippedAt,
 				contentHtml,
 				attachments: stored.map((a) => ({
 					url: a.url,
