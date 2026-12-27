@@ -177,7 +177,7 @@
 					aria-label="Explore Purdue Hackers"
 					class="mt-4 flex flex-wrap gap-x-5 gap-y-2 font-body text-sm text-text"
 				>
-					<a class="underline" href="https://events.purduehackers.com/hack-night"
+					<a class="underline" href="https://events.purduehackers.com/"
 						>Meet builders at Hack Night</a
 					>
 					<a class="underline" href="https://makerspace.purduehackers.com/">The Makerspace</a>
